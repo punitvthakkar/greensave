@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Greensave – Discover the Savings You Deserve</title>
+  <meta name="description" content="Upload your property documents and find out which Berlin renovation subsidies you qualify for — in under 60 seconds.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
+</head>
+<body>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-overlay hidden" role="dialog" aria-labelledby="settings-heading">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="settings-heading" data-i18n="settingsTitle">Settings</h2>
+        <button id="settings-close" class="btn-icon" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label for="api-key-input" data-i18n="apiKeyLabel">Gemini API Key</label>
+        <input type="password" id="api-key-input" data-i18n-placeholder="apiKeyPlaceholder" placeholder="Enter your Gemini API key" autocomplete="off">
+        <p class="hint" data-i18n="apiKeyHint">Your key is stored locally in this browser only.</p>
+      </div>
+      <div class="modal-footer">
+        <button id="settings-cancel" class="btn-secondary" data-i18n="cancel">Cancel</button>
+        <button id="settings-save" class="btn-primary" data-i18n="save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Analyzing Overlay -->
+  <div id="analyzing-overlay" class="overlay hidden" role="status" aria-live="polite">
+    <div class="analyzing-content">
+      <div class="analyzing-logo">
+        <svg class="analyzing-leaf" width="64" height="64" viewBox="0 0 24 24" fill="none">
+          <path d="M17 8C8 10 5.9 16.17 3.82 21.34L5.71 22L6.66 19.7C7.14 19.87 7.64 20 8 20C19 20 22 3 22 3C21 5 14 5.25 9 6.25C4 7.25 2 11.5 2 13.5C2 15.5 3.75 17.25 3.75 17.25C7 8 17 8 17 8Z" fill="var(--primary)"/>
+        </svg>
+      </div>
+      <p id="analyzing-message" class="analyzing-message" data-i18n="analyzingMsg1">Reading your documents…</p>
+      <div class="analyzing-dots"><span></span><span></span><span></span></div>
+    </div>
+  </div>
+
+  <!-- Error Toast -->
+  <div id="error-toast" class="error-toast hidden" role="alert">
+    <div class="error-toast-content">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="2"/><path d="M10 6v5M10 13.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <p id="error-message"></p>
+    </div>
+    <div class="error-toast-actions">
+      <button id="error-retry" class="btn-small" data-i18n="retry">Retry</button>
+      <button id="error-dismiss" class="btn-icon-small" aria-label="Dismiss">&times;</button>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header id="app-header">
+    <div class="header-inner">
+      <a href="#" class="logo" aria-label="Greensave Home">
+        <svg class="logo-leaf" width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M17 8C8 10 5.9 16.17 3.82 21.34L5.71 22L6.66 19.7C7.14 19.87 7.64 20 8 20C19 20 22 3 22 3C21 5 14 5.25 9 6.25C4 7.25 2 11.5 2 13.5C2 15.5 3.75 17.25 3.75 17.25C7 8 17 8 17 8Z" fill="var(--primary)"/>
+        </svg>
+        <span class="logo-text">Green<span class="logo-accent">save</span></span>
+      </a>
+      <div class="header-actions">
+        <button id="lang-toggle" class="btn-header" title="Switch language">DE</button>
+        <button id="theme-toggle" class="btn-header" aria-label="Toggle dark mode">
+          <svg id="theme-icon-light" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <svg id="theme-icon-dark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="hidden"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+        </button>
+        <button id="settings-btn" class="btn-header" aria-label="Settings">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section id="hero">
+      <div class="container">
+        <h1 data-i18n="heroTitle">Discover the Savings You Deserve</h1>
+        <p class="hero-subtitle" data-i18n="heroSubtitle">Upload your property documents and find out which Berlin renovation subsidies you qualify for — in under 60 seconds.</p>
+        <button id="start-btn" class="btn-primary btn-large" data-i18n="startNow">Start Now</button>
+      </div>
+    </section>
+
+    <!-- Upload Section -->
+    <section id="upload-section">
+      <div class="container">
+        <h2 data-i18n="uploadTitle">Upload Your Documents</h2>
+        <p class="section-desc" data-i18n="uploadDesc">Drop your property PDFs below. We accept Grundbuchauszug, Energieausweis, Baugenehmigung, and Heizkostenabrechnung.</p>
+
+        <div id="drop-zone" class="drop-zone" role="button" tabindex="0" aria-label="Upload PDF files">
+          <div class="drop-zone-content">
+            <svg class="drop-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <p class="drop-text" data-i18n="dropHint">Drag &amp; drop your PDF files here or click to browse</p>
+            <p class="drop-subtext" data-i18n="dropSubhint">PDF files only, max 10 MB each</p>
+          </div>
+          <input type="file" id="file-input" multiple accept=".pdf,application/pdf" hidden>
+        </div>
+
+        <div class="doc-slots" id="doc-slots">
+          <div class="doc-slot" data-slot="grundbuch">
+            <div class="slot-content slot-empty">
+              <span class="slot-emoji" aria-hidden="true">📋</span>
+              <span class="slot-label" data-i18n="grundbuch">Grundbuchauszug</span>
+              <span class="slot-sublabel" data-i18n="grundbuchDesc">Land register extract</span>
+            </div>
+            <div class="slot-content slot-filled hidden">
+              <span class="slot-check" aria-hidden="true">✓</span>
+              <span class="slot-filename"></span>
+              <select class="slot-reassign" data-i18n-title="reassign" title="Reassign document type">
+                <option value="grundbuch" data-i18n="grundbuch">Grundbuchauszug</option>
+                <option value="energieausweis" data-i18n="energieausweis">Energieausweis</option>
+                <option value="baugenehmigung" data-i18n="baugenehmigung">Baugenehmigung</option>
+                <option value="heizkosten" data-i18n="heizkosten">Heizkostenabrechnung</option>
+              </select>
+              <button class="slot-remove" aria-label="Remove file">&times;</button>
+            </div>
+          </div>
+
+          <div class="doc-slot" data-slot="energieausweis">
+            <div class="slot-content slot-empty">
+              <span class="slot-emoji" aria-hidden="true">⚡</span>
+              <span class="slot-label" data-i18n="energieausweis">Energieausweis</span>
+              <span class="slot-sublabel" data-i18n="energieausweisDesc">Energy performance certificate</span>
+            </div>
+            <div class="slot-content slot-filled hidden">
+              <span class="slot-check" aria-hidden="true">✓</span>
+              <span class="slot-filename"></span>
+              <select class="slot-reassign" data-i18n-title="reassign" title="Reassign document type">
+                <option value="grundbuch" data-i18n="grundbuch">Grundbuchauszug</option>
+                <option value="energieausweis" data-i18n="energieausweis" selected>Energieausweis</option>
+                <option value="baugenehmigung" data-i18n="baugenehmigung">Baugenehmigung</option>
+                <option value="heizkosten" data-i18n="heizkosten">Heizkostenabrechnung</option>
+              </select>
+              <button class="slot-remove" aria-label="Remove file">&times;</button>
+            </div>
+          </div>
+
+          <div class="doc-slot" data-slot="baugenehmigung">
+            <div class="slot-content slot-empty">
+              <span class="slot-emoji" aria-hidden="true">🏗️</span>
+              <span class="slot-label" data-i18n="baugenehmigung">Baugenehmigung</span>
+              <span class="slot-sublabel" data-i18n="baugenehmigungDesc">Building permit</span>
+            </div>
+            <div class="slot-content slot-filled hidden">
+              <span class="slot-check" aria-hidden="true">✓</span>
+              <span class="slot-filename"></span>
+              <select class="slot-reassign" data-i18n-title="reassign" title="Reassign document type">
+                <option value="grundbuch" data-i18n="grundbuch">Grundbuchauszug</option>
+                <option value="energieausweis" data-i18n="energieausweis">Energieausweis</option>
+                <option value="baugenehmigung" data-i18n="baugenehmigung" selected>Baugenehmigung</option>
+                <option value="heizkosten" data-i18n="heizkosten">Heizkostenabrechnung</option>
+              </select>
+              <button class="slot-remove" aria-label="Remove file">&times;</button>
+            </div>
+          </div>
+
+          <div class="doc-slot" data-slot="heizkosten">
+            <div class="slot-content slot-empty">
+              <span class="slot-emoji" aria-hidden="true">🔥</span>
+              <span class="slot-label" data-i18n="heizkosten">Heizkostenabrechnung</span>
+              <span class="slot-sublabel" data-i18n="heizkostenDesc">Latest heating bill</span>
+            </div>
+            <div class="slot-content slot-filled hidden">
+              <span class="slot-check" aria-hidden="true">✓</span>
+              <span class="slot-filename"></span>
+              <select class="slot-reassign" data-i18n-title="reassign" title="Reassign document type">
+                <option value="grundbuch" data-i18n="grundbuch">Grundbuchauszug</option>
+                <option value="energieausweis" data-i18n="energieausweis">Energieausweis</option>
+                <option value="baugenehmigung" data-i18n="baugenehmigung">Baugenehmigung</option>
+                <option value="heizkosten" data-i18n="heizkosten" selected>Heizkostenabrechnung</option>
+              </select>
+              <button class="slot-remove" aria-label="Remove file">&times;</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="warning-banner" class="warning-banner hidden">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M10 1L1 18h18L10 1z" stroke="#856404" stroke-width="1.5" fill="none"/><path d="M10 7v5M10 14.5v.5" stroke="#856404" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <p data-i18n="incompleteWarning">Results will be based on incomplete information. Accuracy improves with all documents uploaded.</p>
+        </div>
+
+        <button id="analyze-btn" class="btn-primary btn-large" disabled data-i18n="analyze">Analyze</button>
+      </div>
+    </section>
+
+    <!-- Results Section -->
+    <section id="results-section" class="hidden">
+      <div class="container">
+        <div id="results-summary" class="results-summary">
+          <div class="summary-item summary-amount">
+            <span class="summary-label" data-i18n="upTo">Up to</span>
+            <span id="total-amount" class="summary-value">€0</span>
+            <span class="summary-label" data-i18n="inGrantsAvailable">in grants available</span>
+          </div>
+          <div class="summary-divider"></div>
+          <div class="summary-item summary-count">
+            <span id="eligible-count" class="summary-value">0</span>
+            <span class="summary-label" data-i18n="eligiblePrograms">eligible programs</span>
+          </div>
+        </div>
+
+        <!-- Property Summary -->
+        <div id="property-summary" class="property-summary hidden">
+          <h3 data-i18n="propertySummary">Property Summary</h3>
+          <div id="property-facts" class="property-facts"></div>
+        </div>
+
+        <!-- Subsidy Cards -->
+        <div id="results-cards" class="results-cards"></div>
+
+        <!-- Disclaimers -->
+        <div class="disclaimers">
+          <p data-i18n="disclaimer1">This tool provides indicative guidance only and does not constitute financial or legal advice.</p>
+          <p data-i18n="disclaimer2">Subsidy programs change frequently. Always verify current conditions at the official program administrator before applying.</p>
+          <p data-i18n="disclaimer3">Results are based on the documents you provided. Missing documents may affect accuracy.</p>
+        </div>
+
+        <!-- Consultation CTA -->
+        <div class="consultation-cta">
+          <div class="cta-divider">
+            <span data-i18n="expertHelp">Want expert help applying?</span>
+          </div>
+          <a href="#consultation" class="btn-primary btn-large" data-i18n="freeConsultation">Get a Free Consultation</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sticky Download Button -->
+  <button id="download-btn" class="download-btn hidden">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    <span data-i18n="downloadReport">Download Report</span>
+  </button>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
